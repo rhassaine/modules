@@ -24,6 +24,10 @@ nextflow_process {
                     [ id:'homo_sapiens' ],
                     file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.gtf", checkIfExists: true)
                 ])
+                input[2] = channel.of([
+                    [ id:'homo_sapiens' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.bed12", checkIfExists: true)
+                ])
                 """
             }
         }
@@ -37,6 +41,7 @@ nextflow_process {
                     // featureCounts.tsv header records the command line (binary variant, thread count), so it is left out
                     process.out.featurecounts[0][1].findAll { it.toString().endsWith("featureCounts.tsv") }.collect { file(it).readLines()[1..-1] },
                     process.out.preseq,
+                    process.out.split_bam,
                     process.out.rseqc[0][1].findAll { it.toString().endsWith("infer_experiment.txt") || it.toString().endsWith("tin.xls") || it.toString().endsWith("summary.txt") || it.toString().endsWith("geneBodyCoverage.txt") || it.toString().endsWith("GC.xls") },
 
                     // non-reproducible outputs - filenames only
@@ -50,7 +55,8 @@ nextflow_process {
                         !it.toString().endsWith("tin.xls") &&
                         !it.toString().endsWith("summary.txt") &&
                         !it.toString().endsWith("geneBodyCoverage.txt") &&
-                        !it.toString().endsWith("GC.xls")
+                        !it.toString().endsWith("GC.xls") &&
+                        !it.toString().endsWith("split_bam.txt")
                     }.collect { file(it).name }.sort()
                 ).match() },
 
@@ -83,6 +89,42 @@ nextflow_process {
         }
     }
 
+    test("homo_sapiens paired-end [bam] - split_bam only, no gtf") {
+
+        config './split_bam.config'
+
+        when {
+            process {
+                """
+                input[0] = channel.of([
+                    [ id:'test', single_end:false ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/illumina/bam/test.paired_end.sorted.bam", checkIfExists: true),
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/illumina/bam/test.paired_end.sorted.bam.bai", checkIfExists: true)
+                ])
+                input[1] = [ [:], [] ]
+                input[2] = channel.of([
+                    [ id:'homo_sapiens' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.bed12", checkIfExists: true)
+                ])
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(
+                    process.out.split_bam,
+                    process.out.dupradar,
+                    process.out.featurecounts,
+                    process.out.qualimap,
+                    process.out.bigwig,
+                    process.out.versions_rustqc
+                ).match() }
+            )
+        }
+    }
+
     test("homo_sapiens paired-end [bam] - stub") {
 
         options "-stub"
@@ -98,6 +140,10 @@ nextflow_process {
                 input[1] = channel.of([
                     [ id:'homo_sapiens' ],
                     file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.gtf", checkIfExists: true)
+                ])
+                input[2] = channel.of([
+                    [ id:'homo_sapiens' ],
+                    file(params.modules_testdata_base_path + "genomics/homo_sapiens/genome/genome.bed12", checkIfExists: true)
                 ])
                 """
             }
